@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  # Redis - Vector Store for content embeddings
+  redis:
+    image: redis/redis-stack:latest
+    container_name: moderator-redis
+    ports:
+      - "6379:6379"      # Redis port
+      - "8001:8001"      # RedisInsight UI
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # PostgreSQL - Database for posts and decisions
+  postgres:
+    image: postgres:16
+    container_name: moderator-postgres
+    environment:
+      POSTGRES_DB: moderator
+      POSTGRES_USER: moderator
+      POSTGRES_PASSWORD: moderator
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./src/main/resources/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U moderator"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  redis-data:
+  postgres-data:

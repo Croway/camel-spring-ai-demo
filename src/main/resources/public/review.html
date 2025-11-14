@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Content Moderation - Human Review</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f5f5f5;
+            color: #333;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px 0;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        header h1 {
+            text-align: center;
+            font-size: 28px;
+            font-weight: 600;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            background: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .controls .status {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .controls .status strong {
+            color: #333;
+            font-size: 18px;
+        }
+
+        button {
+            background-color: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+
+        button:hover {
+            background-color: #5568d3;
+            transform: translateY(-1px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .table-container {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        thead {
+            background-color: #f8f9fa;
+            border-bottom: 2px solid #dee2e6;
+        }
+
+        th {
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 13px;
+            text-transform: uppercase;
+            color: #495057;
+            letter-spacing: 0.5px;
+        }
+
+        td {
+            padding: 15px;
+            border-bottom: 1px solid #f0f0f0;
+            vertical-align: top;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tbody tr:hover {
+            background-color: #f8f9fa;
+        }
+
+        .content-cell {
+            max-width: 400px;
+            word-wrap: break-word;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .reason-cell {
+            font-size: 13px;
+            color: #666;
+            font-style: italic;
+        }
+
+        .timestamp {
+            font-size: 12px;
+            color: #999;
+            white-space: nowrap;
+        }
+
+        .similar-count {
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        .actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .btn-approve {
+            background-color: #28a745;
+            padding: 8px 16px;
+            font-size: 13px;
+        }
+
+        .btn-approve:hover {
+            background-color: #218838;
+        }
+
+        .btn-reject {
+            background-color: #dc3545;
+            padding: 8px 16px;
+            font-size: 13px;
+        }
+
+        .btn-reject:hover {
+            background-color: #c82333;
+        }
+
+        .severity-selector {
+            display: none;
+            margin-top: 8px;
+            padding: 8px;
+            background-color: #fff3cd;
+            border-radius: 4px;
+            border: 1px solid #ffc107;
+        }
+
+        .severity-selector label {
+            display: block;
+            font-size: 12px;
+            color: #856404;
+            margin-bottom: 4px;
+            font-weight: 600;
+        }
+
+        .severity-selector select {
+            width: 100%;
+            padding: 6px;
+            border: 1px solid #ffc107;
+            border-radius: 4px;
+            font-size: 13px;
+            background-color: white;
+        }
+
+        .severity-selector .severity-actions {
+            display: flex;
+            gap: 6px;
+            margin-top: 6px;
+        }
+
+        .severity-selector button {
+            flex: 1;
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+
+        .empty-state svg {
+            width: 64px;
+            height: 64px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+
+        .empty-state h3 {
+            font-size: 18px;
+            color: #666;
+            margin-bottom: 8px;
+        }
+
+        .empty-state p {
+            font-size: 14px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            border: 1px solid #f5c6cb;
+        }
+
+        @media (max-width: 768px) {
+            table {
+                font-size: 12px;
+            }
+
+            th, td {
+                padding: 10px;
+            }
+
+            .content-cell {
+                max-width: 200px;
+            }
+
+            .actions {
+                flex-direction: column;
+            }
+
+            .btn-approve, .btn-reject {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1>Content Moderation - Human Review Dashboard</h1>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="controls">
+            <div class="status">
+                Pending Reviews: <strong id="reviewCount">-</strong>
+            </div>
+            <button id="refreshBtn" onclick="loadPendingReviews()">Refresh</button>
+        </div>
+
+        <div id="errorContainer"></div>
+
+        <div class="table-container">
+            <table id="reviewsTable">
+                <thead>
+                    <tr>
+                        <th>Post ID</th>
+                        <th>Content</th>
+                        <th>Created At</th>
+                        <th>Escalated At</th>
+                        <th>AI Reason</th>
+                        <th>Similar Posts</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="reviewsBody">
+                    <tr>
+                        <td colspan="7" class="loading">Loading pending reviews...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = window.location.origin;
+
+        // Load pending reviews on page load
+        document.addEventListener('DOMContentLoaded', loadPendingReviews);
+
+        async function loadPendingReviews() {
+            const refreshBtn = document.getElementById('refreshBtn');
+            const reviewsBody = document.getElementById('reviewsBody');
+            const reviewCount = document.getElementById('reviewCount');
+            const errorContainer = document.getElementById('errorContainer');
+
+            refreshBtn.disabled = true;
+            errorContainer.innerHTML = '';
+            reviewsBody.innerHTML = '<tr><td colspan="7" class="loading">Loading pending reviews...</td></tr>';
+
+            try {
+                const response = await fetch(`${API_BASE}/reviews/pending`);
+
+                if (!response.ok) {
+                    throw new Error(`Failed to fetch reviews: ${response.statusText}`);
+                }
+
+                const reviews = await response.json();
+
+                reviewCount.textContent = reviews.length;
+
+                if (reviews.length === 0) {
+                    reviewsBody.innerHTML = `
+                        <tr>
+                            <td colspan="7" class="empty-state">
+                                <svg fill="currentColor" viewBox="0 0 20 20">
+                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                                </svg>
+                                <h3>All Clear!</h3>
+                                <p>No posts pending human review at the moment.</p>
+                            </td>
+                        </tr>
+                    `;
+                } else {
+                    reviewsBody.innerHTML = reviews.map(review => createReviewRow(review)).join('');
+                }
+            } catch (error) {
+                console.error('Error loading reviews:', error);
+                errorContainer.innerHTML = `
+                    <div class="error">
+                        <strong>Error:</strong> ${error.message}
+                    </div>
+                `;
+                reviewsBody.innerHTML = '<tr><td colspan="7" class="empty-state"><p>Failed to load reviews. Please try again.</p></td></tr>';
+                reviewCount.textContent = '0';
+            } finally {
+                refreshBtn.disabled = false;
+            }
+        }
+
+        function createReviewRow(review) {
+            const postId = review.postId || '-';
+            const content = escapeHtml(review.content || '-');
+            const createdAt = formatDate(review.createdAt);
+            const escalatedAt = formatDate(review.escalatedAt);
+            const reason = escapeHtml(review.reason || 'N/A');
+            const similarCount = review.similarCount || 0;
+
+            return `
+                <tr id="row-${postId}">
+                    <td><code>${postId}</code></td>
+                    <td class="content-cell">${content}</td>
+                    <td class="timestamp">${createdAt}</td>
+                    <td class="timestamp">${escalatedAt}</td>
+                    <td class="reason-cell">${reason}</td>
+                    <td class="similar-count">${similarCount}</td>
+                    <td>
+                        <div class="actions">
+                            <button class="btn-approve" onclick="approvePost('${postId}')">Approve</button>
+                            <button class="btn-reject" onclick="showSeveritySelector('${postId}')">Reject</button>
+                        </div>
+                        <div id="severity-${postId}" class="severity-selector">
+                            <label>Select severity:</label>
+                            <select id="severity-select-${postId}">
+                                <option value="SPAM">SPAM</option>
+                                <option value="HATE">HATE</option>
+                                <option value="INAPPROPRIATE">INAPPROPRIATE</option>
+                            </select>
+                            <div class="severity-actions">
+                                <button class="btn-reject" onclick="rejectPost('${postId}')">Confirm Reject</button>
+                                <button onclick="hideSeveritySelector('${postId}')">Cancel</button>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }
+
+        function showSeveritySelector(postId) {
+            const selector = document.getElementById(`severity-${postId}`);
+            selector.style.display = 'block';
+        }
+
+        function hideSeveritySelector(postId) {
+            const selector = document.getElementById(`severity-${postId}`);
+            selector.style.display = 'none';
+        }
+
+        async function approvePost(postId) {
+            if (!confirm(`Are you sure you want to APPROVE post ${postId}?`)) {
+                return;
+            }
+
+            await submitDecision(postId, 'APPROVED', null);
+        }
+
+        async function rejectPost(postId) {
+            const severitySelect = document.getElementById(`severity-select-${postId}`);
+            const severity = severitySelect.value;
+
+            if (!confirm(`Are you sure you want to REJECT post ${postId} as ${severity}?`)) {
+                return;
+            }
+
+            await submitDecision(postId, 'REJECTED', severity);
+        }
+
+        async function submitDecision(postId, decision, severity) {
+            const row = document.getElementById(`row-${postId}`);
+            const errorContainer = document.getElementById('errorContainer');
+
+            errorContainer.innerHTML = '';
+
+            try {
+                const body = { decision };
+                if (severity) {
+                    body.severity = severity;
+                }
+
+                const response = await fetch(`${API_BASE}/reviews/${postId}/decision`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(body)
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || `Failed to submit decision: ${response.statusText}`);
+                }
+
+                // Success - remove the row with animation
+                row.style.backgroundColor = decision === 'APPROVED' ? '#d4edda' : '#f8d7da';
+                row.style.transition = 'opacity 0.5s';
+
+                setTimeout(() => {
+                    row.style.opacity = '0';
+                    setTimeout(() => {
+                        row.remove();
+
+                        // Update count
+                        const remainingRows = document.querySelectorAll('#reviewsBody tr').length;
+                        document.getElementById('reviewCount').textContent = remainingRows;
+
+                        // Show empty state if no more reviews
+                        if (remainingRows === 0) {
+                            loadPendingReviews();
+                        }
+                    }, 500);
+                }, 1000);
+
+            } catch (error) {
+                console.error('Error submitting decision:', error);
+                errorContainer.innerHTML = `
+                    <div class="error">
+                        <strong>Error:</strong> ${error.message}
+                    </div>
+                `;
+
+                // Scroll to error
+                errorContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+
+        function formatDate(dateString) {
+            if (!dateString) return '-';
+
+            try {
+                const date = new Date(dateString);
+                return date.toLocaleString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+            } catch (e) {
+                return dateString;
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>

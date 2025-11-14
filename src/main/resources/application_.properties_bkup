@@ -1,0 +1,17 @@
+# Ollama Configuration
+ollama.base-url=http://localhost:11434
+ollama.chat.model=granite4:3b
+ollama.chat.temperature=0.2
+ollama.embedding.model=embeddinggemma:300m
+gemini.api-key=
+
+# Redis Vector Store Configuration
+redis.uri=redis://localhost:6379
+redis.index-name=content_embeddings
+redis.prefix=moderation:
+
+# PostgreSQL Configuration
+postgres.url=jdbc:postgresql://localhost:5432/moderator
+postgres.username=moderator
+postgres.password=moderator
+
