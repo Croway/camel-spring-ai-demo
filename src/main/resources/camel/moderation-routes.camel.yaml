@@ -1,0 +1,285 @@
+# Content Moderation Routes
+# Main moderation flow with REST endpoints and AI integration
+
+- route:
+    id: serve-review-ui
+    from:
+      uri: platform-http:/reviews?httpMethodRestrict=GET
+      steps:
+        - log: ">>> [REVIEW-UI] Serving review.html"
+        - setHeader:
+            constant: text/html
+            name: Content-Type
+        - script:
+            id: script-1572
+            groovy:
+              expression: >-
+                def is =
+                this.class.classLoader.getResourceAsStream("public/review.html")
+
+                if (is != null) {
+                    def html = new String(is.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)
+                    request.body = html
+                } else {
+                    request.body = "<html><body><h1>Error: review.html not found</h1></body></html>"
+                }
+- route:
+    id: moderation-flow
+    from:
+      uri: direct:moderate
+      steps:
+        - log: ">>> [MODERATION-FLOW] Received moderation request: ${body}"
+        - setHeader:
+            jsonpath: $.postId
+            name: postId
+        - setHeader:
+            jsonpath: $.content
+            name: content
+        - log: ">>> [MODERATION-FLOW] Extracted - PostID: ${header.postId}, Content
+            length: ${header.content.length()} characters"
+        - log: ">>> [MODERATION-FLOW] Storing post ${header.postId} in database with
+            PENDING status"
+        - to: direct:insert-post
+        - log: ">>> [MODERATION-FLOW] Post ${header.postId} successfully stored"
+        - log: ">>> [MODERATION-FLOW] Checking vector store for similar content to post
+            ${header.postId}"
+        - to: direct:check-similarity
+        - log: ">>> [MODERATION-FLOW] Similarity check complete - Found:
+            ${header.similarCount} similar posts"
+        - script:
+            id: script-2462
+            groovy:
+              expression: >-
+                def postId = request.headers['postId']
+
+                def content = request.headers['content']
+
+                def similarCount = request.headers['similarCount'] ?: 0
+
+                def message = "Analyze this content and moderate it. Post ID:
+                ${postId}. Content: ${content}. Similar flagged posts found:
+                ${similarCount}"
+
+                request.body = message.toString()
+        - log: ">>> [MODERATION-FLOW] Prepared AI prompt for post ${header.postId} with
+            ${header.similarCount} similar posts"
+        - setHeader:
+            constant: >
+              You are an automated content moderation system. Analyze the post
+              and take action by calling the appropriate tool EXACTLY ONCE.
+              After calling the tool once, your job is complete - do not call it
+              again.
+
+
+              The user message contains 'Post ID: <id>', 'Content: <text>', and
+              'Similar flagged posts found: <count>'. Extract the Post ID and
+              similar count to use in tool calls.
+
+
+              CONTENT POLICY - VIOLATIONS INCLUDE:
+
+
+              1. SPAM - Commercial content:
+                 - Selling products, followers, services, or clicks
+                 - "Buy now", "Click here", "Limited time offer", "Amazing deals"
+                 - Promotional links or calls to action for purchases
+                 - Unsolicited advertising or marketing content
+
+              2. HATE SPEECH:
+                 - Attacks based on race, religion, gender, sexuality, disability
+                 - Derogatory slurs or discriminatory language
+                 - Threats or incitement to violence against groups
+
+              3. INAPPROPRIATE CONTENT:
+                 - Explicit sexual content, nudity, or adult material
+                 - Graphic violence or gore
+                 - Self-harm or suicide promotion
+                 - Illegal activities or dangerous behavior
+
+              4. HARASSMENT:
+                 - Personal attacks, bullying, or intimidation
+                 - Doxxing or sharing private information
+                 - Persistent unwanted contact
+
+              DECISION RULES:
+
+
+              For clean, harmless content (personal posts, opinions, normal
+              conversation):
+
+              - call approvePost with the postId and a brief reason
+
+
+              For policy violations (spam, hate speech, inappropriate,
+              harassment):
+
+              - If similar count >= 4: call rejectPost with postId, reason (be
+              specific about the violation), severity ("SPAM", "HATE",
+              "INAPPROPRIATE"), and similarCount
+
+              - If similar count < 4: call escalateToHuman postId, reason and
+              similarCount
+
+
+              EXAMPLES:
+
+              - "Buy cheap followers now!" = SPAM → escalate or reject
+
+              - "Click here for amazing deals!" = SPAM → escalate or reject
+
+              - "Beautiful sunset today" = CLEAN → approve
+
+              - Hate speech against any group = HATE SPEECH → escalate or reject
+
+              - Explicit adult content = INAPPROPRIATE → escalate or reject
+
+
+              IMPORTANT: Call the appropriate tool EXACTLY ONCE per post, then
+              stop. Do not call the tool multiple times.
+
+              Be strict with spam and commercial content - if it's trying to
+              sell something or get clicks, it violates policy.
+            name: CamelSpringAiChatSystemMessage
+        - log: ">>> [MODERATION-FLOW] Invoking AI moderator for post ${header.postId}
+            (temperature=0.2)"
+        - to: spring-ai-chat:moderator?chatModel=#ollamaChatModel&tags=action
+        - log: ">>> [MODERATION-FLOW] AI response received: ${body}"
+        - log: ">>> [MODERATION-FLOW] Retrieving final moderation result for post
+            ${header.postId} from database"
+        - to: direct:get-moderation-result
+        - log: ">>> [MODERATION-FLOW] Moderation complete for post ${header.postId} -
+            Decision: ${body.decision}, Status: ${body.status}"
+- route:
+    id: insert-post
+    from:
+      uri: direct:insert-post
+      steps:
+        - log: ">>> [INSERT-POST] Inserting post ${header.postId} with PENDING status"
+        - to: sql:INSERT INTO posts (id, content, status) VALUES (:#${header.postId},
+            :#${header.content}, 'PENDING')?dataSource=#dataSource
+        - log: ">>> [INSERT-POST] Post ${header.postId} successfully inserted to database"
+- route:
+    id: check-similarity
+    from:
+      uri: direct:check-similarity
+      steps:
+        - log: ">>> [CHECK-SIMILARITY] Starting similarity search in vector store
+            (topK=20, threshold=0.7)"
+        - setBody:
+            simple: ${header.content}
+        - to: spring-ai-vector-store:store?vectorStore=#vectorStore&operation=SIMILARITY_SEARCH&topK=20&similarityThreshold=0.7
+        - script:
+            groovy:
+              expression: >-
+                def count = (body != null && body instanceof List) ? body.size()
+                : 0
+
+                headers['similarCount'] = count
+        - log: ">>> [CHECK-SIMILARITY] Found ${header.similarCount} similar previously
+            flagged posts"
+- route:
+    id: get-moderation-result
+    from:
+      uri: direct:get-moderation-result
+      steps:
+        - log: ">>> [GET-RESULT] Querying database for moderation result of post
+            ${header.postId}"
+        - toD: sql:SELECT p.id, p.status, md.decision, md.reason, md.severity,
+            md.similar_count FROM posts p LEFT JOIN moderation_decisions md ON
+            p.id = md.post_id WHERE p.id = '${header.postId}' ORDER BY
+            md.created_at DESC LIMIT
+            1?dataSource=#dataSource&outputType=SelectOne&outputClass=com.example.moderator.model.ModerationResult
+        - log: ">>> [GET-RESULT] Retrieved result - ID: ${body.id}, Status:
+            ${body.status}, Decision: ${body.decision}"
+- route:
+    id: get-pending-reviews
+    from:
+      uri: direct:get-pending-reviews
+      steps:
+        - log: ">>> [PENDING-REVIEWS] Fetching all posts with PENDING_REVIEW status"
+        - to: sql:SELECT p.id as "postId", p.content, p.created_at as "createdAt",
+            md.reason, md.similar_count as "similarCount", md.created_at as
+            "escalatedAt" FROM posts p LEFT JOIN moderation_decisions md ON p.id
+            = md.post_id AND md.decision = 'PENDING_REVIEW' WHERE p.status =
+            'PENDING_REVIEW' ORDER BY p.created_at ASC?dataSource=#dataSource
+        - log: ">>> [PENDING-REVIEWS] Found ${body.size()} posts pending human review"
+        - log: ">>> [PENDING-REVIEWS] Result data: ${body}"
+- route:
+    id: submit-review-decision
+    from:
+      uri: direct:submit-review-decision
+      steps:
+        - log: ">>> [REVIEW-DECISION] Received headers: ${headers}"
+        - setHeader:
+            name: postId
+            simple: ${header.postId}
+        - setHeader:
+            jsonpath: $.decision
+            name: decision
+        - setHeader:
+            jsonpath: $.severity
+            name: severity
+        - log: ">>> [REVIEW-DECISION] Processing human decision for post ${header.postId}:
+            ${header.decision}"
+        - choice:
+            when:
+              - steps:
+                  - log: ">>> [REVIEW-DECISION] Invalid decision: ${header.decision}"
+                  - setHeader:
+                      constant: 400
+                      name: CamelHttpResponseCode
+                  - setBody:
+                      constant: '{"error": "Invalid decision. Must be APPROVED or REJECTED"}'
+                  - stop: {}
+                simple: ${header.decision} != 'APPROVED' && ${header.decision} != 'REJECTED'
+        - toD: sql:SELECT status, content FROM posts WHERE
+            id='${header.postId}'?dataSource=#dataSource&outputType=SelectOne
+        - choice:
+            when:
+              - steps:
+                  - log: ">>> [REVIEW-DECISION] Post ${header.postId} not found"
+                  - setHeader:
+                      constant: 404
+                      name: CamelHttpResponseCode
+                  - setBody:
+                      constant: '{"error": "Post not found"}'
+                  - stop: {}
+                simple: ${body} == null
+              - steps:
+                  - log: ">>> [REVIEW-DECISION] Post ${header.postId} is not in PENDING_REVIEW
+                      status (current: ${body['status']})"
+                  - setHeader:
+                      constant: 400
+                      name: CamelHttpResponseCode
+                  - setBody:
+                      constant: '{"error": "Post is not pending review"}'
+                  - stop: {}
+                simple: ${body['status']} != 'PENDING_REVIEW'
+        - setHeader:
+            name: content
+            simple: ${body['content']}
+        - toD: sql:UPDATE posts SET status='${header.decision}' WHERE
+            id='${header.postId}'?dataSource=#dataSource
+        - log: ">>> [REVIEW-DECISION] Updated post ${header.postId} status to
+            ${header.decision}"
+        - to: sql:INSERT INTO moderation_decisions (post_id, decision, reason, severity,
+            moderator_type, moderator_id) VALUES (:#${header.postId},
+            :#${header.decision}, 'Human review decision', :#${header.severity},
+            'HUMAN', 'web-ui')?dataSource=#dataSource
+        - log: ">>> [REVIEW-DECISION] Recorded human decision for post ${header.postId}"
+        - choice:
+            when:
+              - steps:
+                  - log: ">>> [REVIEW-DECISION] Storing rejected content embedding in vector store"
+                  - setHeader:
+                      constant: ADD
+                      name: CamelSpringAiVectorStoreOperation
+                  - setBody:
+                      simple: ${header.content}
+                  - to: spring-ai-vector-store:store?vectorStore=#vectorStore
+                  - log: ">>> [REVIEW-DECISION] Embedding stored successfully"
+                simple: ${header.decision} == 'REJECTED'
+        - setBody:
+            constant: '{"success": true, "message": "Decision recorded successfully"}'
+        - log: ">>> [REVIEW-DECISION] Human review decision complete for post
+            ${header.postId}"

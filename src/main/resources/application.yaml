@@ -3,7 +3,7 @@ spring:
     ollama:
       base-url: http://localhost:11434
       chat:
-        model: granite4:1b
+        model: granite4:3b
         options:
           temperature: 0.2
       embedding:
