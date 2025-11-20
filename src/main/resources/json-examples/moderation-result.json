@@ -1,0 +1,8 @@
+{
+  "postId": "post-12345",
+  "status": "REJECTED",
+  "decision": "REJECTED",
+  "reason": "Content contains spam and promotional links",
+  "severity": "SPAM",
+  "similarCount": 5
+}

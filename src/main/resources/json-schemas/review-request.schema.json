@@ -1,0 +1,47 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ReviewRequest",
+  "description": "Represents a moderation review request for human moderators. Used for displaying pending reviews via REST API and submitting decisions.",
+  "type": "object",
+  "properties": {
+    "postId": {
+      "type": "string",
+      "description": "Unique identifier for the post under review"
+    },
+    "content": {
+      "type": "string",
+      "description": "The actual content being reviewed"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Reason why this content requires review"
+    },
+    "similarCount": {
+      "type": ["integer", "null"],
+      "description": "Number of similar posts found",
+      "minimum": 0
+    },
+    "timestamp": {
+      "type": "string",
+      "description": "Timestamp when the review was requested",
+      "format": "date-time"
+    },
+    "aiAnalysis": {
+      "type": "string",
+      "description": "AI-generated analysis of the content"
+    },
+    "decision": {
+      "type": "string",
+      "description": "Human moderator decision",
+      "enum": ["APPROVED", "REJECTED"]
+    },
+    "moderatorId": {
+      "type": "string",
+      "description": "ID of the moderator who reviewed the content"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Additional notes from the moderator"
+    }
+  }
+}

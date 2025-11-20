@@ -2,28 +2,6 @@
 # Main moderation flow with REST endpoints and AI integration
 
 - route:
-    id: serve-review-ui
-    from:
-      uri: platform-http:/reviews?httpMethodRestrict=GET
-      steps:
-        - log: ">>> [REVIEW-UI] Serving review.html"
-        - setHeader:
-            constant: text/html
-            name: Content-Type
-        - script:
-            id: script-1572
-            groovy:
-              expression: >-
-                def is =
-                this.class.classLoader.getResourceAsStream("public/review.html")
-
-                if (is != null) {
-                    def html = new String(is.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)
-                    request.body = html
-                } else {
-                    request.body = "<html><body><h1>Error: review.html not found</h1></body></html>"
-                }
-- route:
     id: moderation-flow
     from:
       uri: direct:moderate
@@ -184,13 +162,15 @@
       steps:
         - log: ">>> [GET-RESULT] Querying database for moderation result of post
             ${header.postId}"
-        - toD: sql:SELECT p.id, p.status, md.decision, md.reason, md.severity,
-            md.similar_count FROM posts p LEFT JOIN moderation_decisions md ON
-            p.id = md.post_id WHERE p.id = '${header.postId}' ORDER BY
-            md.created_at DESC LIMIT
-            1?dataSource=#dataSource&outputType=SelectOne&outputClass=com.example.moderator.model.ModerationResult
-        - log: ">>> [GET-RESULT] Retrieved result - ID: ${body.id}, Status:
-            ${body.status}, Decision: ${body.decision}"
+        - toD: sql:SELECT p.id as "postId", p.status, md.decision, md.reason, md.severity,
+            md.similar_count as "similarCount" FROM posts p LEFT JOIN
+            moderation_decisions md ON p.id = md.post_id WHERE p.id =
+            '${header.postId}' ORDER BY md.created_at DESC LIMIT
+            1?dataSource=#dataSource&outputType=SelectOne
+        - log: ">>> [GET-RESULT] Retrieved result from database: ${body}"
+        - marshal:
+            json:
+              library: Jackson
 - route:
     id: get-pending-reviews
     from:
@@ -217,7 +197,9 @@
             jsonpath: $.decision
             name: decision
         - setHeader:
-            jsonpath: $.severity
+            jsonpath:
+              expression: $.severity
+              suppressExceptions: true
             name: severity
         - log: ">>> [REVIEW-DECISION] Processing human decision for post ${header.postId}:
             ${header.decision}"
