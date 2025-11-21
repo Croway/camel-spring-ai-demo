@@ -4,6 +4,8 @@
 # Tool 1: Approve post
 - route:
     id: tool-approve-post
+    errorHandler:
+      noErrorHandler: {}
     from:
       uri: spring-ai-tools:approvePost?tags=action&description=Approve a post that
         does not violate community
@@ -41,6 +43,8 @@
             constant: Post approved successfully
 - route:
     id: tool-reject-post
+    errorHandler:
+      noErrorHandler: { }
     from:
       uri: spring-ai-tools:rejectPost?tags=action&description=Reject a post that
         violates community guidelines (spam, hate speech, or inappropriate
@@ -91,6 +95,8 @@
             constant: Post rejected and stored for pattern detection
 - route:
     id: tool-escalate-human
+    errorHandler:
+      noErrorHandler: { }
     from:
       uri: spring-ai-tools:escalateToHuman?tags=action&description=Escalate uncertain
         cases to human moderator when confidence is low (less than 4 similar
@@ -122,6 +128,8 @@
             constant: Escalated to human moderator - awaiting review via web interface
 - route:
     id: update-post-status
+    errorHandler:
+      noErrorHandler: { }
     from:
       uri: direct:update-post-status
       steps:
@@ -133,6 +141,8 @@
             ${exchangeProperty.status}"
 - route:
     id: insert-decision
+    errorHandler:
+      noErrorHandler: { }
     from:
       uri: direct:insert-decision
       steps:

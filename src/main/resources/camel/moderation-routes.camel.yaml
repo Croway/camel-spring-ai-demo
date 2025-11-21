@@ -30,10 +30,7 @@
         - to: direct:insert-post
         - log: ">>> [MODERATION-FLOW] Post ${header.postId} successfully stored"
         - to: direct:get-moderation-result
-        - marshal:
-            id: marshal-db-result
-            json:
-              library: Jackson
+        - convertBodyTo: java.lang.String
         - to:
             id: to-jms-moderate
             uri: jms
@@ -42,6 +39,19 @@
               disableReplyTo: true
 - route:
     id: process-pending-posts
+    errorHandler:
+      id: errorHandler-pending-posts
+      deadLetterChannel:
+        id: deadLetterChannel-pending-posts
+        deadLetterUri: jms:queue:DLQ
+        redeliveryPolicy:
+          id: redeliveryPolicy-pending-posts
+          logContinued: true
+          logRetryAttempted: true
+          logStackTrace: true
+          logRetryStackTrace: true
+          maximumRedeliveries: 1
+        useOriginalMessage: true
     from:
       id: from-moderate
       uri: jms
@@ -63,7 +73,6 @@
               query: SELECT row_to_json(t) FROM (SELECT id, content FROM posts WHERE status =
                 'PENDING' and id = :#postId) t
         - convertBodyTo: java.lang.String
-        - log: ${body}
         - setHeader:
             jsonpath:
               expression: $.content
@@ -75,21 +84,11 @@
         - to: direct:check-similarity
         - log: ">>> [PROCESS-PENDING] Similarity check complete - Found:
             ${header.similarCount} similar posts"
-        - script:
-            id: script-2462
-            groovy:
-              expression: >-
-                def postId = request.headers['postId']
-
-                def content = request.headers['content']
-
-                def similarCount = request.headers['similarCount'] ?: 0
-
-                def message = "Analyze this content and moderate it. Post ID:
-                ${postId}. Content: ${content}. Similar flagged posts found:
-                ${similarCount}"
-
-                request.body = message.toString()
+        - setBody:
+            simple: >-
+              Analyze this content and moderate it. Post ID: ${header.postId}.
+              Content: ${header.content}. Similar flagged posts found:
+              ${header.similarCount}
         - log: ">>> [PROCESS-PENDING] Prepared AI prompt for post ${header.postId} with
             ${header.similarCount} similar posts"
         - setHeader:
@@ -175,6 +174,8 @@
         - log: ">>> [PROCESS-PENDING] AI moderation complete for post ${header.postId}"
 - route:
     id: insert-post
+    errorHandler:
+      noErrorHandler: { }
     from:
       uri: direct:insert-post
       steps:
@@ -184,38 +185,41 @@
         - log: ">>> [INSERT-POST] Post ${header.postId} successfully inserted to database"
 - route:
     id: check-similarity
+    errorHandler:
+      noErrorHandler: {}
     from:
       uri: direct:check-similarity
       steps:
         - log: ">>> [CHECK-SIMILARITY] Starting similarity search in vector store
-            (topK=20, threshold=0.7)"
+            (topK=20, threshold=0.8)"
         - setBody:
             simple: ${header.content}
-        - to: spring-ai-vector-store:store?vectorStore=#vectorStore&operation=SIMILARITY_SEARCH&topK=20&similarityThreshold=0.7
-        - script:
-            groovy:
-              expression: >-
-                def count = (body != null && body instanceof List) ? body.size()
-                : 0
-
-                headers['similarCount'] = count
+        - to: spring-ai-vector-store:store?vectorStore=#vectorStore&operation=SIMILARITY_SEARCH&topK=20&similarityThreshold=0.8
+        - setHeader:
+            name: similarCount
+            jsonpath:
+              expression: $.length()
+              suppressExceptions: true
         - log: ">>> [CHECK-SIMILARITY] Found ${header.similarCount} similar previously
             flagged posts"
 - route:
     id: get-moderation-result
+    errorHandler:
+      noErrorHandler: { }
     from:
       uri: direct:get-moderation-result
       steps:
         - log: ">>> [GET-RESULT] Querying database for moderation result of post
             ${header.postId}"
-        - toD: sql:SELECT p.id as "postId", p.status, md.decision, md.reason, md.severity,
+        - toD: sql:SELECT row_to_json(t) FROM (SELECT p.id as "postId", p.status, md.decision, md.reason, md.severity,
             md.similar_count as "similarCount" FROM posts p LEFT JOIN
             moderation_decisions md ON p.id = md.post_id WHERE p.id =
             '${header.postId}' ORDER BY md.created_at DESC LIMIT
-            1?dataSource=#dataSource&outputType=SelectOne
-        - log: ">>> [GET-RESULT] Retrieved result from database: ${body}"
+            1) t?dataSource=#dataSource&outputType=SelectOne
 - route:
     id: get-pending-reviews
+    errorHandler:
+      noErrorHandler: { }
     from:
       uri: direct:get-pending-reviews
       steps:
@@ -229,6 +233,8 @@
         - log: ">>> [PENDING-REVIEWS] Result data: ${body}"
 - route:
     id: submit-review-decision
+    errorHandler:
+      noErrorHandler: { }
     from:
       uri: direct:submit-review-decision
       steps:
@@ -310,6 +316,8 @@
             ${header.postId}"
 - route:
     id: get-all-decisions
+    errorHandler:
+      noErrorHandler: { }
     from:
       uri: direct:get-all-decisions
       steps:
