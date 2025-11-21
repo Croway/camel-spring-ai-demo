@@ -24,5 +24,12 @@
         path: /{postId}/decision
         produces: application/json
         to: direct:submit-review-decision
+- rest:
+    id: rest-decisions
+    path: /decisions
+    get:
+      - id: rest-all-decisions
+        produces: application/json
+        to: direct:get-all-decisions
 - restConfiguration:
     bindingMode: json

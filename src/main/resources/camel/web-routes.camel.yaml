@@ -1,4 +1,25 @@
 - route:
+    id: serve-index-ui
+    from:
+      uri: platform-http:/?httpMethodRestrict=GET
+      steps:
+        - log: ">>> [DECISIONS-UI] Serving index.html"
+        - setHeader:
+            constant: text/html
+            name: Content-Type
+        - script:
+            groovy:
+              expression: >-
+                def is =
+                this.class.classLoader.getResourceAsStream("public/index.html")
+
+                if (is != null) {
+                    def html = new String(is.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)
+                    request.body = html
+                } else {
+                    request.body = "<html><body><h1>Error: index.html not found</h1></body></html>"
+                }
+- route:
     id: serve-review-ui
     from:
       uri: platform-http:/reviews?httpMethodRestrict=GET
@@ -19,4 +40,25 @@
                     request.body = html
                 } else {
                     request.body = "<html><body><h1>Error: review.html not found</h1></body></html>"
+                }
+- route:
+    id: serve-decisions-ui
+    from:
+      uri: platform-http:/all-decisions?httpMethodRestrict=GET
+      steps:
+        - log: ">>> [DECISIONS-UI] Serving decisions.html"
+        - setHeader:
+            constant: text/html
+            name: Content-Type
+        - script:
+            groovy:
+              expression: >-
+                def is =
+                this.class.classLoader.getResourceAsStream("public/all-decisions.html")
+
+                if (is != null) {
+                    def html = new String(is.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)
+                    request.body = html
+                } else {
+                    request.body = "<html><body><h1>Error: all-decisions.html not found</h1></body></html>"
                 }
