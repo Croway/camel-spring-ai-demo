@@ -4,7 +4,8 @@
     id: rest-moderate
     path: /moderate
     post:
-      - consumes: application/json
+      - bindingMode: "off"
+        consumes: application/json
         param:
           - name: postId
             required: false

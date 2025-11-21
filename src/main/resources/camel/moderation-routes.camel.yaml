@@ -30,19 +30,44 @@
         - to: direct:insert-post
         - log: ">>> [MODERATION-FLOW] Post ${header.postId} successfully stored"
         - to: direct:get-moderation-result
-
+        - marshal:
+            id: marshal-db-result
+            json:
+              library: Jackson
+        - to:
+            id: to-jms-moderate
+            uri: jms
+            parameters:
+              destinationName: moderate
+              disableReplyTo: true
 - route:
     id: process-pending-posts
     from:
-      uri: sql:SELECT id, content FROM posts WHERE status = 'PENDING' ORDER BY created_at ASC?dataSource=#dataSource&initialDelay=0&delay=5000&maxMessagesPerPoll=1
+      id: from-moderate
+      uri: jms
+      parameters:
+        destinationName: moderate
       steps:
         - log: ">>> [PROCESS-PENDING] Processing pending post: ${body}"
         - setHeader:
+            jsonpath:
+              expression: $.postId
             name: postId
-            simple: ${body[id]}
+        - toD:
+            id: to-sql-pending
+            uri: sql
+            parameters:
+              allowNamedParameters: true
+              dataSource: "#dataSource"
+              outputType: SelectOne
+              query: SELECT row_to_json(t) FROM (SELECT id, content FROM posts WHERE status =
+                'PENDING' and id = :#postId) t
+        - convertBodyTo: java.lang.String
+        - log: ${body}
         - setHeader:
+            jsonpath:
+              expression: $.content
             name: content
-            simple: ${body[content]}
         - log: ">>> [PROCESS-PENDING] Extracted - PostID: ${header.postId}, Content:
             ${header.content}"
         - log: ">>> [PROCESS-PENDING] Checking vector store for similar content to post
@@ -144,8 +169,7 @@
               Be strict with spam and commercial content - if it's trying to
               sell something or get clicks, it violates policy.
             name: CamelSpringAiChatSystemMessage
-        - log: ">>> [PROCESS-PENDING] Invoking AI moderator for post ${header.postId}
-            (temperature=0.2)"
+        - log: ">>> [PROCESS-PENDING] Invoking AI moderator for post ${header.postId}"
         - to: spring-ai-chat:moderator?chatModel=#ollamaChatModel&tags=action
         - log: ">>> [PROCESS-PENDING] AI response received: ${body}"
         - log: ">>> [PROCESS-PENDING] AI moderation complete for post ${header.postId}"
@@ -190,7 +214,6 @@
             '${header.postId}' ORDER BY md.created_at DESC LIMIT
             1?dataSource=#dataSource&outputType=SelectOne
         - log: ">>> [GET-RESULT] Retrieved result from database: ${body}"
-
 - route:
     id: get-pending-reviews
     from:
@@ -292,7 +315,7 @@
       steps:
         - log: ">>> [ALL-DECISIONS] Fetching all posts with their moderation decisions"
         - to: sql:SELECT p.id as "postId", p.content, p.status, md.decision, md.reason,
-            md.severity, md.similar_count as "similarCount" FROM posts p LEFT JOIN
-            moderation_decisions md ON p.id = md.post_id ORDER BY p.created_at
-            DESC?dataSource=#dataSource
+            md.severity, md.similar_count as "similarCount" FROM posts p LEFT
+            JOIN moderation_decisions md ON p.id = md.post_id ORDER BY
+            p.created_at DESC?dataSource=#dataSource
         - log: ">>> [ALL-DECISIONS] Found ${body.size()} posts with decisions"
