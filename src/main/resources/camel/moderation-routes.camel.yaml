@@ -8,11 +8,21 @@
       steps:
         - log: ">>> [MODERATION-FLOW] Received moderation request: ${body}"
         - setHeader:
-            jsonpath: $.postId
+            jsonpath:
+              expression: $.postId
+              suppressExceptions: true
             name: postId
         - setHeader:
             jsonpath: $.content
             name: content
+        - choice:
+            when:
+              - steps:
+                  - script:
+                      groovy:
+                        expression: headers['postId'] = UUID.randomUUID().toString()
+                  - log: ">>> [MODERATION-FLOW] No postId provided, generated: ${header.postId}"
+                simple: ${header.postId} == null
         - log: ">>> [MODERATION-FLOW] Extracted - PostID: ${header.postId}, Content
             length: ${header.content.length()} characters"
         - log: ">>> [MODERATION-FLOW] Storing post ${header.postId} in database with

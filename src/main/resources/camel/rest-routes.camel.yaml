@@ -1,8 +1,16 @@
+- restConfiguration:
+    bindingMode: json
 - rest:
     id: rest-moderate
     path: /moderate
     post:
       - consumes: application/json
+        param:
+          - name: postId
+            required: false
+            type: body
+          - name: content
+            type: body
         produces: application/json
         to: direct:moderate
 - rest:
@@ -26,10 +34,8 @@
         to: direct:submit-review-decision
 - rest:
     id: rest-decisions
-    path: /decisions
     get:
       - id: rest-all-decisions
         produces: application/json
         to: direct:get-all-decisions
-- restConfiguration:
-    bindingMode: json
+    path: /decisions
