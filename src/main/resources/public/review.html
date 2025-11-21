@@ -38,6 +38,28 @@
             font-weight: 600;
         }
 
+        .home-link {
+            position: absolute;
+            top: 30px;
+            left: 20px;
+            color: white;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: opacity 0.2s;
+        }
+
+        .home-link:hover {
+            opacity: 0.8;
+        }
+
+        header {
+            position: relative;
+        }
+
         .controls {
             display: flex;
             justify-content: space-between;
@@ -278,6 +300,12 @@
 </head>
 <body>
     <header>
+        <a href="index.html" class="home-link">
+            <svg width="16" height="16" fill="currentColor" viewBox="0 0 20 20">
+                <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"/>
+            </svg>
+            Home
+        </a>
         <div class="container">
             <h1>Content Moderation - Human Review Dashboard</h1>
         </div>
@@ -288,7 +316,10 @@
             <div class="status">
                 Pending Reviews: <strong id="reviewCount">-</strong>
             </div>
-            <button id="refreshBtn" onclick="loadPendingReviews()">Refresh</button>
+            <div style="display: flex; gap: 10px;">
+                <button id="refreshBtn" onclick="loadPendingReviews()">Refresh</button>
+                <button onclick="window.location.href='all-decisions.html'">View All Decisions</button>
+            </div>
         </div>
 
         <div id="errorContainer"></div>
@@ -302,13 +333,12 @@
                         <th>Created At</th>
                         <th>Escalated At</th>
                         <th>AI Reason</th>
-                        <th>Similar Posts</th>
                         <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody id="reviewsBody">
                     <tr>
-                        <td colspan="7" class="loading">Loading pending reviews...</td>
+                        <td colspan="6" class="loading">Loading pending reviews...</td>
                     </tr>
                 </tbody>
             </table>
@@ -329,7 +359,7 @@
 
             refreshBtn.disabled = true;
             errorContainer.innerHTML = '';
-            reviewsBody.innerHTML = '<tr><td colspan="7" class="loading">Loading pending reviews...</td></tr>';
+            reviewsBody.innerHTML = '<tr><td colspan="6" class="loading">Loading pending reviews...</td></tr>';
 
             try {
                 const response = await fetch(`${API_BASE}/reviews/pending`);
@@ -345,7 +375,7 @@
                 if (reviews.length === 0) {
                     reviewsBody.innerHTML = `
                         <tr>
-                            <td colspan="7" class="empty-state">
+                            <td colspan="6" class="empty-state">
                                 <svg fill="currentColor" viewBox="0 0 20 20">
                                     <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
                                 </svg>
@@ -364,7 +394,7 @@
                         <strong>Error:</strong> ${error.message}
                     </div>
                 `;
-                reviewsBody.innerHTML = '<tr><td colspan="7" class="empty-state"><p>Failed to load reviews. Please try again.</p></td></tr>';
+                reviewsBody.innerHTML = '<tr><td colspan="6" class="empty-state"><p>Failed to load reviews. Please try again.</p></td></tr>';
                 reviewCount.textContent = '0';
             } finally {
                 refreshBtn.disabled = false;
@@ -377,7 +407,6 @@
             const createdAt = formatDate(review.createdAt);
             const escalatedAt = formatDate(review.escalatedAt);
             const reason = escapeHtml(review.reason || 'N/A');
-            const similarCount = review.similarCount || 0;
 
             return `
                 <tr id="row-${postId}">
@@ -386,7 +415,6 @@
                     <td class="timestamp">${createdAt}</td>
                     <td class="timestamp">${escalatedAt}</td>
                     <td class="reason-cell">${reason}</td>
-                    <td class="similar-count">${similarCount}</td>
                     <td>
                         <div class="actions">
                             <button class="btn-approve" onclick="approvePost('${postId}')">Approve</button>

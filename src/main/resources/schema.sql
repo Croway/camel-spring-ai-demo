@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS moderation_decisions (
     post_id VARCHAR(255) NOT NULL,
     decision VARCHAR(50) NOT NULL CHECK (decision IN ('APPROVED', 'REJECTED', 'PENDING_REVIEW')),
     reason TEXT NOT NULL,
-    severity VARCHAR(50) CHECK (severity IN ('SPAM', 'HATE', 'INAPPROPRIATE') OR severity IS NULL),
+    severity VARCHAR(50) CHECK (severity IN ('SPAM', 'HATE', 'INAPPROPRIATE', '') OR severity IS NULL),
     similar_count INTEGER,
     moderator_type VARCHAR(50) NOT NULL CHECK (moderator_type IN ('AI', 'HUMAN')),
     moderator_id VARCHAR(255),

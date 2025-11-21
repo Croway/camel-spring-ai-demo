@@ -1,0 +1,11 @@
+{
+  "postId": "post-67890",
+  "content": "Check out this amazing product at example.com/deals",
+  "reason": "Flagged for potential spam content",
+  "similarCount": 3,
+  "timestamp": "2025-11-20T10:30:00Z",
+  "aiAnalysis": "Content appears to contain promotional links and commercial language",
+  "decision": "APPROVED",
+  "moderatorId": "moderator-001",
+  "notes": "Reviewed and approved after verification"
+}

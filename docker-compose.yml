@@ -8,8 +8,6 @@ services:
     ports:
       - "6379:6379"      # Redis port
       - "8001:8001"      # RedisInsight UI
-    volumes:
-      - redis-data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -27,7 +25,6 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - postgres-data:/var/lib/postgresql/data
       - ./src/main/resources/schema.sql:/docker-entrypoint-initdb.d/schema.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U moderator"]
@@ -35,6 +32,12 @@ services:
       timeout: 5s
       retries: 5
 
-volumes:
-  redis-data:
-  postgres-data:
+  artemis:
+    image: apache/activemq-artemis:latest
+    container_name: artemis
+    ports:
+      - "8161:8161"   # Web console
+      - "61616:61616" # Core protocol
+    environment:
+      ARTEMIS_USER: artemis
+      ARTEMIS_PASSWORD: artemis

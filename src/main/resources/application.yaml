@@ -2,27 +2,31 @@ spring:
   ai:
     ollama:
       base-url: http://localhost:11434
-      chat:
-        model: granite4:1b
-        options:
-          temperature: 0.2
+#      chat:
+#        model: granite4:3b
+#        options:
+#          temperature: 0.2
       embedding:
         model: embeddinggemma:300m
 # Default Ollama chat Model bean name: ollamaChatModel
-#    google:
-#      genai:
-#        api-key:
-#        project-id: camel-spring-ai-demo
-#        chat:
-#          options:
-#            model: gemini-2.0-flash
-#            temperature: 0.2
+    google:
+      genai:
+        api-key: "${API_KEY}"
+        project-id: camel-spring-ai-demo
+        chat:
+          options:
+            model: gemini-2.0-flash
+            temperature: 0.2
 # Default Google Gen AI chat Model bean name: googleGenAiChatModel
     vectorstore:
       redis:
         index-name: content_embeddings
         prefix: "moderation:"
         initialize-schema: true
+  artemis:
+    broker-url: tcp://localhost:61616
+    user: artemis
+    password: artemis
 
   data:
     redis:

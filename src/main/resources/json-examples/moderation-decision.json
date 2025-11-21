@@ -1,0 +1,6 @@
+{
+  "decision": "REJECTED",
+  "reason": "Content contains spam and promotional links",
+  "severity": "SPAM",
+  "confidence": 0.95
+}

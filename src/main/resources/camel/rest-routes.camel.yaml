@@ -1,0 +1,42 @@
+- restConfiguration:
+    bindingMode: json
+- rest:
+    id: rest-moderate
+    path: /moderate
+    post:
+      - bindingMode: "off"
+        consumes: application/json
+        param:
+          - name: postId
+            required: false
+            type: body
+          - name: content
+            type: body
+        produces: application/json
+        to: direct:moderate
+- rest:
+    id: rest-reviews
+    get:
+      - id: rest-pending-reviews
+        path: /pending
+        produces: application/json
+        to: direct:get-pending-reviews
+    path: /reviews
+    post:
+      - id: rest-review-decision
+        consumes: application/json
+        param:
+          - description: id of the post
+            name: postId
+            required: true
+            type: path
+        path: /{postId}/decision
+        produces: application/json
+        to: direct:submit-review-decision
+- rest:
+    id: rest-decisions
+    get:
+      - id: rest-all-decisions
+        produces: application/json
+        to: direct:get-all-decisions
+    path: /decisions

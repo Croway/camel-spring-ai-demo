@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ModerationResult",
+  "description": "Combined database result and response object for moderation. Used by camel-sql to map database rows to POJOs. Also used as REST response (automatically marshaled to JSON).",
+  "type": "object",
+  "properties": {
+    "postId": {
+      "type": "string",
+      "description": "Unique identifier for the post"
+    },
+    "status": {
+      "type": "string",
+      "description": "Current status of the moderation"
+    },
+    "decision": {
+      "type": "string",
+      "description": "The moderation decision"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Explanation for the decision"
+    },
+    "severity": {
+      "type": "string",
+      "description": "Severity level of the issue"
+    },
+    "similarCount": {
+      "type": ["integer", "null"],
+      "description": "Number of similar posts found",
+      "minimum": 0
+    }
+  }
+}
