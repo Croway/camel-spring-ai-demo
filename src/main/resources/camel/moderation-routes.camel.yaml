@@ -170,7 +170,7 @@
               sell something or get clicks, it violates policy.
             name: CamelSpringAiChatSystemMessage
         - log: ">>> [PROCESS-PENDING] Invoking AI moderator for post ${header.postId}"
-        - to: spring-ai-chat:moderator?chatModel=#ollamaChatModel&tags=action
+        - to: spring-ai-chat:moderator?chatModel=#googleGenAiChatModel&tags=action
         - log: ">>> [PROCESS-PENDING] AI response received: ${body}"
         - log: ">>> [PROCESS-PENDING] AI moderation complete for post ${header.postId}"
 - route:
@@ -316,6 +316,6 @@
         - log: ">>> [ALL-DECISIONS] Fetching all posts with their moderation decisions"
         - to: sql:SELECT p.id as "postId", p.content, p.status, md.decision, md.reason,
             md.severity, md.similar_count as "similarCount" FROM posts p LEFT
-            JOIN moderation_decisions md ON p.id = md.post_id ORDER BY
-            p.created_at DESC?dataSource=#dataSource
+            JOIN moderation_decisions md ON p.id = md.post_id ORDER BY p.created_at DESC,
+            md.created_at DESC?dataSource=#dataSource
         - log: ">>> [ALL-DECISIONS] Found ${body.size()} posts with decisions"
