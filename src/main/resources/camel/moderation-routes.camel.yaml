@@ -19,10 +19,26 @@
             PENDING status"
         - to: direct:insert-post
         - log: ">>> [MODERATION-FLOW] Post ${header.postId} successfully stored"
-        - log: ">>> [MODERATION-FLOW] Checking vector store for similar content to post
+        - to: direct:get-moderation-result
+
+- route:
+    id: process-pending-posts
+    from:
+      uri: sql:SELECT id, content FROM posts WHERE status = 'PENDING' ORDER BY created_at ASC?dataSource=#dataSource&initialDelay=0&delay=5000&maxMessagesPerPoll=1
+      steps:
+        - log: ">>> [PROCESS-PENDING] Processing pending post: ${body}"
+        - setHeader:
+            name: postId
+            simple: ${body[id]}
+        - setHeader:
+            name: content
+            simple: ${body[content]}
+        - log: ">>> [PROCESS-PENDING] Extracted - PostID: ${header.postId}, Content:
+            ${header.content}"
+        - log: ">>> [PROCESS-PENDING] Checking vector store for similar content to post
             ${header.postId}"
         - to: direct:check-similarity
-        - log: ">>> [MODERATION-FLOW] Similarity check complete - Found:
+        - log: ">>> [PROCESS-PENDING] Similarity check complete - Found:
             ${header.similarCount} similar posts"
         - script:
             id: script-2462
@@ -39,7 +55,7 @@
                 ${similarCount}"
 
                 request.body = message.toString()
-        - log: ">>> [MODERATION-FLOW] Prepared AI prompt for post ${header.postId} with
+        - log: ">>> [PROCESS-PENDING] Prepared AI prompt for post ${header.postId} with
             ${header.similarCount} similar posts"
         - setHeader:
             constant: >
@@ -118,15 +134,11 @@
               Be strict with spam and commercial content - if it's trying to
               sell something or get clicks, it violates policy.
             name: CamelSpringAiChatSystemMessage
-        - log: ">>> [MODERATION-FLOW] Invoking AI moderator for post ${header.postId}
+        - log: ">>> [PROCESS-PENDING] Invoking AI moderator for post ${header.postId}
             (temperature=0.2)"
         - to: spring-ai-chat:moderator?chatModel=#ollamaChatModel&tags=action
-        - log: ">>> [MODERATION-FLOW] AI response received: ${body}"
-        - log: ">>> [MODERATION-FLOW] Retrieving final moderation result for post
-            ${header.postId} from database"
-        - to: direct:get-moderation-result
-        - log: ">>> [MODERATION-FLOW] Moderation complete for post ${header.postId} -
-            Decision: ${body.decision}, Status: ${body.status}"
+        - log: ">>> [PROCESS-PENDING] AI response received: ${body}"
+        - log: ">>> [PROCESS-PENDING] AI moderation complete for post ${header.postId}"
 - route:
     id: insert-post
     from:
@@ -168,9 +180,7 @@
             '${header.postId}' ORDER BY md.created_at DESC LIMIT
             1?dataSource=#dataSource&outputType=SelectOne
         - log: ">>> [GET-RESULT] Retrieved result from database: ${body}"
-        - marshal:
-            json:
-              library: Jackson
+
 - route:
     id: get-pending-reviews
     from:
