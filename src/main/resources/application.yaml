@@ -1,5 +1,9 @@
 spring:
   ai:
+    retry:
+      max-attempts: 1
+    model:
+      chat: google-genai
     ollama:
       base-url: http://localhost:11434
 #      chat:
@@ -15,7 +19,7 @@ spring:
         project-id: camel-spring-ai-demo
         chat:
           options:
-            model: gemini-2.0-flash
+            model: gemini-2.5-flash
             temperature: 0.2
 # Default Google Gen AI chat Model bean name: googleGenAiChatModel
     vectorstore:
@@ -23,6 +27,8 @@ spring:
         index-name: content_embeddings
         prefix: "moderation:"
         initialize-schema: true
+  jta:
+    enabled: true
   artemis:
     broker-url: tcp://localhost:61616
     user: artemis
@@ -33,6 +39,32 @@ spring:
       host: localhost
       port: 6379
   datasource:
-    url: jdbc:postgresql://localhost:5432/moderator
-    username: moderator
-    password: moderator
+    xa:
+      data-source-class-name: org.postgresql.xa.PGXADataSource
+      properties:
+        user: moderator
+        password: moderator
+        url: jdbc:postgresql://localhost:5432/moderator
+
+narayana:
+  # Directory where transaction logs are stored (CRITICAL for recovery)
+  log-dir: target/transaction-logs
+  # Unique ID for this instance (if you have 2 replicas, they need different IDs)
+  node-identifier: 1
+  # Enable MessagingHub for pooled JMS XA connection factory
+  messaginghub:
+    enabled: true
+
+camel:
+  component:
+    jms:
+      transacted: false  # Disable local JMS transactions - use XA instead
+      transacted-in-out: false  # Disable local transactions for request-reply
+      lazy-create-transaction-manager: false  # Don't create JMS transaction manager
+      connection-factory: "#jmsConnectionFactory"
+      transaction-manager: "#transactionManager"
+      cache-level-name: "CACHE_NONE"
+logging:
+  level:
+    org.apache.camel.component.springai.chat: debug
+    org.springframework.ai.google.genai: debug

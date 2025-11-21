@@ -4,13 +4,13 @@
 # Tool 1: Approve post
 - route:
     id: tool-approve-post
-    errorHandler:
-      noErrorHandler: {}
     from:
       uri: spring-ai-tools:approvePost?tags=action&description=Approve a post that
         does not violate community
         guidelines&parameter.postId=string&parameter.reason=string&parameter.severity=string&parameter.similarCount=number
       steps:
+        - transacted:
+            id: transacted-tool-approve-post
         - log: ">>> [TOOL-APPROVE] AI invoked approvePost tool for postId:
             ${header.postId}"
         - log: ">>> [TOOL-APPROVE] Reason: ${header.reason}"
@@ -22,7 +22,7 @@
                   - log: ">>> [TOOL-APPROVE] Post ${header.postId} already processed with status
                       ${body} - ignoring duplicate tool call"
                   - setBody:
-                      constant: Post already processed - ignoring duplicate call
+                      constant: "STOP - Post already processed. Do not call this tool again."
                   - stop: {}
                 simple: ${body} != 'PENDING'
         - setProperty:
@@ -40,11 +40,9 @@
         - to: direct:insert-decision
         - log: ">>> [TOOL-APPROVE] Post ${header.postId} approved successfully"
         - setBody:
-            constant: Post approved successfully
+            constant: "DONE - Post approved successfully. Task completed, no further action needed."
 - route:
     id: tool-reject-post
-    errorHandler:
-      noErrorHandler: { }
     from:
       uri: spring-ai-tools:rejectPost?tags=action&description=Reject a post that
         violates community guidelines (spam, hate speech, or inappropriate
@@ -52,6 +50,8 @@
         with possible values SPAM, HATE,
         INAPPROPRIATE
       steps:
+        - transacted:
+            id: transacted-tool-reject-post
         - log: ">>> [TOOL-REJECT] AI invoked rejectPost tool for postId: ${header.postId}"
         - log: ">>> [TOOL-REJECT] Severity: ${header.severity}, Similar count:
             ${header.similarCount}"
@@ -64,7 +64,7 @@
                   - log: ">>> [TOOL-REJECT] Post ${header.postId} already processed with status
                       ${body} - ignoring duplicate tool call"
                   - setBody:
-                      constant: Post already processed - ignoring duplicate call
+                      constant: "STOP - Post already processed. Do not call this tool again."
                   - stop: {}
                 simple: ${body} != 'PENDING'
         - setProperty:
@@ -88,21 +88,21 @@
             name: CamelSpringAiVectorStoreOperation
         - setBody:
             simple: ${header.content}
-        - to: spring-ai-vector-store:store?vectorStore=#vectorStore
+        - to: spring-ai-vector-store:store
         - log: ">>> [TOOL-REJECT] Embedding stored successfully - Future similar content
             will be auto-detected"
         - setBody:
-            constant: Post rejected and stored for pattern detection
+            constant: "DONE - Post rejected and stored for pattern detection. Task completed, no further action needed."
 - route:
     id: tool-escalate-human
-    errorHandler:
-      noErrorHandler: { }
     from:
       uri: spring-ai-tools:escalateToHuman?tags=action&description=Escalate uncertain
         cases to human moderator when confidence is low (less than 4 similar
         flagged posts
         found)&parameter.postId=string&parameter.reason=string&parameter.similarCount=number&parameter.severity=string
       steps:
+        - transacted:
+            id: transacted-escalate-human
         - log: ">>> [TOOL-ESCALATE] AI invoked escalateToHuman tool for postId:
             ${header.postId}"
         - log: ">>> [TOOL-ESCALATE] Similar count: ${header.similarCount} (below threshold
@@ -125,11 +125,9 @@
         - log: ">>> [TOOL-ESCALATE] Post escalated to human review - accessible via web
             UI"
         - setBody:
-            constant: Escalated to human moderator - awaiting review via web interface
+            constant: "DONE - Escalated to human moderator for review via web interface. Task completed, no further action needed."
 - route:
     id: update-post-status
-    errorHandler:
-      noErrorHandler: { }
     from:
       uri: direct:update-post-status
       steps:
@@ -141,8 +139,6 @@
             ${exchangeProperty.status}"
 - route:
     id: insert-decision
-    errorHandler:
-      noErrorHandler: { }
     from:
       uri: direct:insert-decision
       steps:

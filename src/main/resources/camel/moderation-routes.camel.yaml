@@ -6,6 +6,8 @@
     from:
       uri: direct:moderate
       steps:
+        - transacted:
+            id: transacted-moderate
         - log: ">>> [MODERATION-FLOW] Received moderation request: ${body}"
         - setHeader:
             jsonpath:
@@ -48,8 +50,8 @@
           id: redeliveryPolicy-pending-posts
           logContinued: true
           logRetryAttempted: true
-          logStackTrace: true
           logRetryStackTrace: true
+          logStackTrace: true
           maximumRedeliveries: 1
         useOriginalMessage: true
     from:
@@ -58,6 +60,8 @@
       parameters:
         destinationName: moderate
       steps:
+        - transacted:
+            id: transacted-jms-moderate
         - log: ">>> [PROCESS-PENDING] Processing pending post: ${body}"
         - setHeader:
             jsonpath:
@@ -169,13 +173,11 @@
               sell something or get clicks, it violates policy.
             name: CamelSpringAiChatSystemMessage
         - log: ">>> [PROCESS-PENDING] Invoking AI moderator for post ${header.postId}"
-        - to: spring-ai-chat:moderator?chatModel=#googleGenAiChatModel&tags=action
+        - to: spring-ai-chat:moderator?tags=action
         - log: ">>> [PROCESS-PENDING] AI response received: ${body}"
         - log: ">>> [PROCESS-PENDING] AI moderation complete for post ${header.postId}"
 - route:
     id: insert-post
-    errorHandler:
-      noErrorHandler: { }
     from:
       uri: direct:insert-post
       steps:
@@ -185,8 +187,6 @@
         - log: ">>> [INSERT-POST] Post ${header.postId} successfully inserted to database"
 - route:
     id: check-similarity
-    errorHandler:
-      noErrorHandler: {}
     from:
       uri: direct:check-similarity
       steps:
@@ -194,32 +194,29 @@
             (topK=20, threshold=0.8)"
         - setBody:
             simple: ${header.content}
-        - to: spring-ai-vector-store:store?vectorStore=#vectorStore&operation=SIMILARITY_SEARCH&topK=20&similarityThreshold=0.8
+        - to: spring-ai-vector-store:store?operation=SIMILARITY_SEARCH&topK=20&similarityThreshold=0.8
         - setHeader:
-            name: similarCount
             jsonpath:
               expression: $.length()
               suppressExceptions: true
+            name: similarCount
         - log: ">>> [CHECK-SIMILARITY] Found ${header.similarCount} similar previously
             flagged posts"
 - route:
     id: get-moderation-result
-    errorHandler:
-      noErrorHandler: { }
     from:
       uri: direct:get-moderation-result
       steps:
         - log: ">>> [GET-RESULT] Querying database for moderation result of post
             ${header.postId}"
-        - toD: sql:SELECT row_to_json(t) FROM (SELECT p.id as "postId", p.status, md.decision, md.reason, md.severity,
-            md.similar_count as "similarCount" FROM posts p LEFT JOIN
-            moderation_decisions md ON p.id = md.post_id WHERE p.id =
-            '${header.postId}' ORDER BY md.created_at DESC LIMIT
-            1) t?dataSource=#dataSource&outputType=SelectOne
+        - toD: sql:SELECT row_to_json(t) FROM (SELECT p.id as "postId", p.status,
+            md.decision, md.reason, md.severity, md.similar_count as
+            "similarCount" FROM posts p LEFT JOIN moderation_decisions md ON
+            p.id = md.post_id WHERE p.id = '${header.postId}' ORDER BY
+            md.created_at DESC LIMIT 1)
+            t?dataSource=#dataSource&outputType=SelectOne
 - route:
     id: get-pending-reviews
-    errorHandler:
-      noErrorHandler: { }
     from:
       uri: direct:get-pending-reviews
       steps:
@@ -233,8 +230,6 @@
         - log: ">>> [PENDING-REVIEWS] Result data: ${body}"
 - route:
     id: submit-review-decision
-    errorHandler:
-      noErrorHandler: { }
     from:
       uri: direct:submit-review-decision
       steps:
@@ -307,7 +302,7 @@
                       name: CamelSpringAiVectorStoreOperation
                   - setBody:
                       simple: ${header.content}
-                  - to: spring-ai-vector-store:store?vectorStore=#vectorStore
+                  - to: spring-ai-vector-store:store
                   - log: ">>> [REVIEW-DECISION] Embedding stored successfully"
                 simple: ${header.decision} == 'REJECTED'
         - setBody:
@@ -316,14 +311,12 @@
             ${header.postId}"
 - route:
     id: get-all-decisions
-    errorHandler:
-      noErrorHandler: { }
     from:
       uri: direct:get-all-decisions
       steps:
         - log: ">>> [ALL-DECISIONS] Fetching all posts with their moderation decisions"
         - to: sql:SELECT p.id as "postId", p.content, p.status, md.decision, md.reason,
             md.severity, md.similar_count as "similarCount" FROM posts p LEFT
-            JOIN moderation_decisions md ON p.id = md.post_id ORDER BY p.created_at DESC,
-            md.created_at DESC?dataSource=#dataSource
+            JOIN moderation_decisions md ON p.id = md.post_id ORDER BY
+            p.created_at DESC, md.created_at DESC?dataSource=#dataSource
         - log: ">>> [ALL-DECISIONS] Found ${body.size()} posts with decisions"

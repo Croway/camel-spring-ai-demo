@@ -18,9 +18,9 @@ CREATE INDEX IF NOT EXISTS idx_posts_created_at ON posts(created_at DESC);
 CREATE TABLE IF NOT EXISTS moderation_decisions (
     id SERIAL PRIMARY KEY,
     post_id VARCHAR(255) NOT NULL,
-    decision VARCHAR(50) NOT NULL CHECK (decision IN ('APPROVED', 'REJECTED', 'PENDING_REVIEW')),
+    decision VARCHAR(50),
     reason TEXT NOT NULL,
-    severity VARCHAR(50) CHECK (severity IN ('SPAM', 'HATE', 'INAPPROPRIATE', '') OR severity IS NULL),
+    severity VARCHAR(50),
     similar_count INTEGER,
     moderator_type VARCHAR(50) NOT NULL CHECK (moderator_type IN ('AI', 'HUMAN')),
     moderator_id VARCHAR(255),
