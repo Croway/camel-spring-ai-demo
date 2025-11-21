@@ -38,6 +38,28 @@
             font-weight: 600;
         }
 
+        .home-link {
+            position: absolute;
+            top: 30px;
+            left: 20px;
+            color: white;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: opacity 0.2s;
+        }
+
+        .home-link:hover {
+            opacity: 0.8;
+        }
+
+        header {
+            position: relative;
+        }
+
         .controls {
             display: flex;
             justify-content: space-between;
@@ -277,6 +299,12 @@
 </head>
 <body>
     <header>
+        <a href="index.html" class="home-link">
+            <svg width="16" height="16" fill="currentColor" viewBox="0 0 20 20">
+                <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"/>
+            </svg>
+            Home
+        </a>
         <div class="container">
             <h1>Content Moderation - Decisions History</h1>
         </div>
